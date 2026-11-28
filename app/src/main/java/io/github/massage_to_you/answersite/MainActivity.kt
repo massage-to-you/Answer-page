@@ -30,7 +30,8 @@ class MainActivity : Activity() {
         private const val KEY_MAIN_URL = "main_url"
         private const val KEY_SCROLL_Y = "scroll_y"
         private const val BG = 0xFF060913.toInt()
-        private const val BLUE = 0xFF1D4ED8.toInt()
+        private const val BLUE = 0xFF2563EB.toInt()
+        private const val NEON = 0xFF38BDF8.toInt()
     }
 
     private lateinit var root: FrameLayout
@@ -48,6 +49,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(6, 9, 19)
         window.navigationBarColor = Color.rgb(6, 9, 19)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            window.decorView.systemUiVisibility = 0 // Keep light icons on the dark Answer Site bars.
+        }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -59,6 +63,10 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // Slightly enlarge website text for comfortable mobile reading.
+            settings.textZoom = 115
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = false
             settings.databaseEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.setSupportMultipleWindows(false)
@@ -132,7 +140,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(BLUE, dp(22))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(BLUE, NEON)).apply { cornerRadius = dp(22).toFloat() }
         }
         content.addView(logo, android.widget.LinearLayout.LayoutParams(dp(76), dp(76)).apply { bottomMargin = dp(18) })
         val heading = TextView(this).apply {
@@ -153,8 +161,8 @@ class MainActivity : Activity() {
         })
         statusText = TextView(this).apply {
             text = "Answer Site লোড হচ্ছে…"
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
+            textSize = 14f
+            setTextColor(0xFFCBD5E1.toInt())
             gravity = Gravity.CENTER
         }
         content.addView(statusText)
@@ -165,7 +173,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(12), dp(22), dp(12))
-            background = rounded(BLUE, dp(24))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(BLUE, NEON)).apply { cornerRadius = dp(24).toFloat() }
             visibility = View.GONE
             setOnClickListener { loadSite() }
         }
