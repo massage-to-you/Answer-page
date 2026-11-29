@@ -52,7 +52,6 @@ class MainActivity : Activity() {
     private var pageLoaded = false
     private val workUpViews = mutableMapOf<String, WebView>()
     private val workUpFrames = mapOf("ui-win1-frame" to "workup_account_1", "ui-win2-frame" to "workup_account_2")
-    private var nativeBridgeInstalled = false
     private var uploadFileCallback: ValueCallback<Array<Uri>>? = null
     private val FILE_CHOOSER_REQUEST_CODE = 1201
 
@@ -196,9 +195,7 @@ class MainActivity : Activity() {
             workUpViews[frameId] = browser
             browser.loadUrl("https://workupjob.com/")
         }
-        if (!nativeBridgeInstalled) {
-            nativeBridgeInstalled = true
-            mainWeb.evaluateJavascript("""
+        mainWeb.evaluateJavascript("""
                 (function() {
                   if (window.__answerNativeWorkUpInstalled) return;
                   window.__answerNativeWorkUpInstalled = true;
@@ -234,9 +231,6 @@ class MainActivity : Activity() {
                   update();
                 })();
             """.trimIndent(), null)
-        } else {
-            mainWeb.evaluateJavascript("window.__answerNativeWorkUpUpdate && window.__answerNativeWorkUpUpdate();", null)
-        }
     }
 
     private inner class WorkUpBridge {
