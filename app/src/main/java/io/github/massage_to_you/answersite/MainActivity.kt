@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     private var restoreScrollY = 0
     private var pageLoaded = false
     private val workUpViews = mutableMapOf<String, WebView>()
+    private data class WorkUpFrameGeometry(val documentX: Float, val documentY: Float, val width: Float, val height: Float, val visible: Boolean)
+    private val workUpFrameGeometry = mutableMapOf<String, WorkUpFrameGeometry>()
     private val workUpFrames = mapOf("ui-win1-frame" to "workup_account_1", "ui-win2-frame" to "workup_account_2")
     private var uploadFileCallback: ValueCallback<Array<Uri>>? = null
     private val FILE_CHOOSER_REQUEST_CODE = 1201
@@ -153,6 +155,8 @@ class MainActivity : Activity() {
             }
         }
         root.addView(mainWeb, FrameLayout.LayoutParams(-1, -1))
+        // Reposition the native WorkUp surfaces synchronously with Android WebView scrolling.
+        mainWeb.setOnScrollChangeListener { _, _, _, _, _ -> updateWorkUpFramePositions() }
         createLoadingPanel()
         setContentView(root)
 
@@ -215,8 +219,10 @@ class MainActivity : Activity() {
                         frame.style.visibility = 'hidden';
                         frame.setAttribute('src', 'about:blank');
                       }
+                      // Store document coordinates; Android applies the current native scroll offset.
                       window.AnswerNativeBridge.setFrameRect(
-                        id, rect.left, rect.top, rect.width, rect.height, visible
+                        id, rect.left + window.scrollX, rect.top + window.scrollY,
+                        rect.width, rect.height, visible
                       );
                     });
                   }
@@ -251,26 +257,36 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun setFrameRect(id: String, x: Float, y: Float, width: Float, height: Float, visible: Boolean) {
+        fun setFrameRect(id: String, documentX: Float, documentY: Float, width: Float, height: Float, visible: Boolean) {
             runOnUiThread {
-                val browser = workUpViews[id] ?: return@runOnUiThread
+                if (!workUpViews.containsKey(id)) return@runOnUiThread
+                workUpFrameGeometry[id] = WorkUpFrameGeometry(documentX, documentY, width, height, visible)
+                updateWorkUpFramePositions()
+            }
+        }
+
+        /** Keep native browser surfaces anchored to their iframe document positions during fast scrolls. */
+        private fun updateWorkUpFramePositions() {
+            if (!::mainWeb.isInitialized || !::root.isInitialized) return
+            val density = resources.displayMetrics.density
+            workUpFrameGeometry.forEach { (id, geometry) ->
+                val browser = workUpViews[id] ?: return@forEach
                 if (expandedWorkUpFrameId != null && id != expandedWorkUpFrameId) {
                     browser.visibility = View.INVISIBLE
-                    return@runOnUiThread
+                    return@forEach
                 }
-                if (!visible || width <= 2f || height <= 2f) {
+                if (!geometry.visible || geometry.width <= 2f || geometry.height <= 2f) {
                     browser.visibility = View.INVISIBLE
-                    return@runOnUiThread
+                    return@forEach
                 }
-                val density = resources.displayMetrics.density
+
                 val params = browser.layoutParams as? FrameLayout.LayoutParams
                     ?: FrameLayout.LayoutParams(1, 1)
-                params.width = (width * density).toInt().coerceAtLeast(1)
-                params.height = (height * density).toInt().coerceAtLeast(1)
-                params.leftMargin = (x * density).toInt()
-                params.topMargin = (y * density).toInt()
-                if (browser.layoutParams !== params) browser.layoutParams = params
-                else browser.requestLayout()
+                params.width = (geometry.width * density).toInt().coerceAtLeast(1)
+                params.height = (geometry.height * density).toInt().coerceAtLeast(1)
+                params.leftMargin = mainWeb.left + (geometry.documentX * density).toInt() - mainWeb.scrollX
+                params.topMargin = mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY
+                browser.layoutParams = params
                 browser.visibility = View.VISIBLE
             }
         }
