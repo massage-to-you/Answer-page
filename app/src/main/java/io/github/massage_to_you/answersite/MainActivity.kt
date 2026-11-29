@@ -3,6 +3,8 @@ package io.github.massage_to_you.answersite
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,6 +18,8 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -43,6 +47,8 @@ class MainActivity : Activity() {
     private var lastMainUrl = SITE_URL
     private var restoreScrollY = 0
     private var pageLoaded = false
+    private var uploadFileCallback: ValueCallback<Array<Uri>>? = null
+    private val FILE_CHOOSER_REQUEST_CODE = 1201
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,6 +82,33 @@ class MainActivity : Activity() {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    uploadFileCallback?.onReceiveValue(null)
+                    uploadFileCallback = filePathCallback
+                    val chooserIntent = try {
+                        fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                        }
+                    } catch (_: Exception) {
+                        uploadFileCallback?.onReceiveValue(null)
+                        uploadFileCallback = null
+                        return false
+                    }
+                    return try {
+                        startActivityForResult(chooserIntent, FILE_CHOOSER_REQUEST_CODE)
+                        true
+                    } catch (_: Exception) {
+                        uploadFileCallback?.onReceiveValue(null)
+                        uploadFileCallback = null
+                        false
+                    }
+                }
+
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     progressBar.progress = newProgress
                     if (newProgress >= 100 && pageLoaded) hideLoading()
@@ -246,6 +279,23 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::mainWeb.isInitialized) mainWeb.onResume()
+    }
+
+    @Deprecated("Deprecated in Android API 33")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != FILE_CHOOSER_REQUEST_CODE) return
+        val callback = uploadFileCallback ?: return
+        uploadFileCallback = null
+        val results = if (resultCode == RESULT_OK && data != null) {
+            val clip = data.clipData
+            when {
+                clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
+                data.data != null -> arrayOf(data.data!!)
+                else -> null
+            }
+        } else null
+        callback.onReceiveValue(results)
     }
 
     @Deprecated("Deprecated in Android API 33")
