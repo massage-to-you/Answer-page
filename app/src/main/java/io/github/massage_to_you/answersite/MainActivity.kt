@@ -242,6 +242,32 @@ class MainActivity : Activity() {
 
     private var expandedWorkUpFrameId: String? = null
 
+    /** Keep native browser surfaces anchored to their iframe document positions during fast scrolls. */
+    private fun updateWorkUpFramePositions() {
+        if (!::mainWeb.isInitialized || !::root.isInitialized) return
+        val density = resources.displayMetrics.density
+        workUpFrameGeometry.forEach { (id, geometry) ->
+            val browser = workUpViews[id] ?: return@forEach
+            if (expandedWorkUpFrameId != null && id != expandedWorkUpFrameId) {
+                browser.visibility = View.INVISIBLE
+                return@forEach
+            }
+            if (!geometry.visible || geometry.width <= 2f || geometry.height <= 2f) {
+                browser.visibility = View.INVISIBLE
+                return@forEach
+            }
+
+            val params = browser.layoutParams as? FrameLayout.LayoutParams
+                ?: FrameLayout.LayoutParams(1, 1)
+            params.width = (geometry.width * density).toInt().coerceAtLeast(1)
+            params.height = (geometry.height * density).toInt().coerceAtLeast(1)
+            params.leftMargin = mainWeb.left + (geometry.documentX * density).toInt() - mainWeb.scrollX
+            params.topMargin = mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY
+            browser.layoutParams = params
+            browser.visibility = View.VISIBLE
+        }
+    }
+
     private inner class WorkUpBridge {
         @JavascriptInterface
         fun setExpandedFrame(id: String) {
@@ -265,31 +291,7 @@ class MainActivity : Activity() {
             }
         }
 
-        /** Keep native browser surfaces anchored to their iframe document positions during fast scrolls. */
-        private fun updateWorkUpFramePositions() {
-            if (!::mainWeb.isInitialized || !::root.isInitialized) return
-            val density = resources.displayMetrics.density
-            workUpFrameGeometry.forEach { (id, geometry) ->
-                val browser = workUpViews[id] ?: return@forEach
-                if (expandedWorkUpFrameId != null && id != expandedWorkUpFrameId) {
-                    browser.visibility = View.INVISIBLE
-                    return@forEach
-                }
-                if (!geometry.visible || geometry.width <= 2f || geometry.height <= 2f) {
-                    browser.visibility = View.INVISIBLE
-                    return@forEach
-                }
 
-                val params = browser.layoutParams as? FrameLayout.LayoutParams
-                    ?: FrameLayout.LayoutParams(1, 1)
-                params.width = (geometry.width * density).toInt().coerceAtLeast(1)
-                params.height = (geometry.height * density).toInt().coerceAtLeast(1)
-                params.leftMargin = mainWeb.left + (geometry.documentX * density).toInt() - mainWeb.scrollX
-                params.topMargin = mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY
-                browser.layoutParams = params
-                browser.visibility = View.VISIBLE
-            }
-        }
 
         @JavascriptInterface
         fun reloadFrame(id: String) {
