@@ -89,18 +89,18 @@ class MainActivity : Activity() {
                 ): Boolean {
                     uploadFileCallback?.onReceiveValue(null)
                     uploadFileCallback = filePathCallback
-                    val chooserIntent = try {
-                        fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "image/*"
-                        }
-                    } catch (_: Exception) {
-                        uploadFileCallback?.onReceiveValue(null)
-                        uploadFileCallback = null
-                        return false
+                    val chooserIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = fileChooserParams?.acceptTypes
+                            ?.firstOrNull { it.isNotBlank() && it != "*/*" }
+                            ?: "image/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
                     }
                     return try {
-                        startActivityForResult(chooserIntent, FILE_CHOOSER_REQUEST_CODE)
+                        startActivityForResult(
+                            Intent.createChooser(chooserIntent, "ছবি নির্বাচন করুন"),
+                            FILE_CHOOSER_REQUEST_CODE
+                        )
                         true
                     } catch (_: Exception) {
                         uploadFileCallback?.onReceiveValue(null)
@@ -288,11 +288,15 @@ class MainActivity : Activity() {
         val callback = uploadFileCallback ?: return
         uploadFileCallback = null
         val results = if (resultCode == RESULT_OK && data != null) {
-            val clip = data.clipData
-            when {
-                clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
-                data.data != null -> arrayOf(data.data!!)
-                else -> null
+            try {
+                FileChooserParams.parseResult(resultCode, data)
+            } catch (_: Exception) {
+                val clip = data.clipData
+                when {
+                    clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
+                    data.data != null -> arrayOf(data.data!!)
+                    else -> null
+                }
             }
         } else null
         callback.onReceiveValue(results)
