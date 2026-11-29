@@ -22,6 +22,9 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -47,6 +50,9 @@ class MainActivity : Activity() {
     private var lastMainUrl = SITE_URL
     private var restoreScrollY = 0
     private var pageLoaded = false
+    private val workUpViews = mutableMapOf<String, WebView>()
+    private val workUpFrames = mapOf("ui-win1-frame" to "workup_account_1", "ui-win2-frame" to "workup_account_2")
+    private var nativeBridgeInstalled = false
     private var uploadFileCallback: ValueCallback<Array<Uri>>? = null
     private val FILE_CHOOSER_REQUEST_CODE = 1201
 
@@ -81,6 +87,7 @@ class MainActivity : Activity() {
             settings.userAgentString = settings.userAgentString + " AnswerSiteAndroid/1.0"
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            addJavascriptInterface(WorkUpBridge(), "AnswerNativeBridge")
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
                     webView: WebView?,
@@ -134,6 +141,7 @@ class MainActivity : Activity() {
                         }
                         saveState()
                         hideLoading()
+                        installNativeWorkUpFrames()
                     }
                 }
 
@@ -157,6 +165,107 @@ class MainActivity : Activity() {
         }
     }
 
+
+
+    /** Two Android WebViews, each attached to its own persistent Chromium profile. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun installNativeWorkUpFrames() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            android.widget.Toast.makeText(this, "আলাদা WorkUp session-এর জন্য Android System WebView আপডেট করুন।", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        workUpFrames.forEach { (frameId, profile) ->
+            if (workUpViews.containsKey(frameId)) return@forEach
+            val browser = WebView(this)
+            WebViewCompat.setProfile(browser, profile)
+            browser.setBackgroundColor(Color.WHITE)
+            browser.settings.javaScriptEnabled = true
+            browser.settings.domStorageEnabled = true
+            browser.settings.databaseEnabled = true
+            browser.settings.loadsImagesAutomatically = true
+            browser.settings.javaScriptCanOpenWindowsAutomatically = true
+            browser.settings.setSupportMultipleWindows(false)
+            browser.settings.mediaPlaybackRequiresUserGesture = false
+            browser.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
+            }
+            browser.webChromeClient = WebChromeClient()
+            val lp = FrameLayout.LayoutParams(1, 1)
+            browser.visibility = View.INVISIBLE
+            root.addView(browser, lp)
+            workUpViews[frameId] = browser
+            browser.loadUrl("https://workupjob.com/")
+        }
+        if (!nativeBridgeInstalled) {
+            nativeBridgeInstalled = true
+            mainWeb.evaluateJavascript("""
+                (function() {
+                  if (window.__answerNativeWorkUpInstalled) return;
+                  window.__answerNativeWorkUpInstalled = true;
+                  const ids = ['ui-win1-frame', 'ui-win2-frame'];
+                  function update() {
+                    ids.forEach(function(id) {
+                      const frame = document.getElementById(id);
+                      if (!frame || !window.AnswerNativeBridge) return;
+                      const rect = frame.getBoundingClientRect();
+                      const style = getComputedStyle(frame);
+                      const visible = style.display !== 'none' && style.visibility !== 'hidden' &&
+                        rect.width > 2 && rect.height > 2 && rect.bottom > 0 && rect.right > 0 &&
+                        rect.top < window.innerHeight && rect.left < window.innerWidth;
+                      if (frame.getAttribute('data-native-frame') !== '1') {
+                        frame.setAttribute('data-native-frame', '1');
+                        frame.style.visibility = 'hidden';
+                        frame.setAttribute('src', 'about:blank');
+                      }
+                      window.AnswerNativeBridge.setFrameRect(
+                        id, rect.left, rect.top, rect.width, rect.height, visible
+                      );
+                    });
+                  }
+                  window.__answerNativeWorkUpUpdate = update;
+                  window.addEventListener('scroll', update, true);
+                  window.addEventListener('resize', update);
+                  new MutationObserver(update).observe(document.documentElement, {
+                    attributes: true, childList: true, subtree: true,
+                    attributeFilter: ['class', 'style', 'src']
+                  });
+                  if (window.ResizeObserver) new ResizeObserver(update).observe(document.body);
+                  setInterval(update, 350);
+                  update();
+                })();
+            """.trimIndent(), null)
+        } else {
+            mainWeb.evaluateJavascript("window.__answerNativeWorkUpUpdate && window.__answerNativeWorkUpUpdate();", null)
+        }
+    }
+
+    private inner class WorkUpBridge {
+        @JavascriptInterface
+        fun setFrameRect(id: String, x: Float, y: Float, width: Float, height: Float, visible: Boolean) {
+            runOnUiThread {
+                val browser = workUpViews[id] ?: return@runOnUiThread
+                if (!visible || width <= 2f || height <= 2f) {
+                    browser.visibility = View.INVISIBLE
+                    return@runOnUiThread
+                }
+                val density = resources.displayMetrics.density
+                val params = browser.layoutParams as? FrameLayout.LayoutParams
+                    ?: FrameLayout.LayoutParams(1, 1)
+                params.width = (width * density).toInt().coerceAtLeast(1)
+                params.height = (height * density).toInt().coerceAtLeast(1)
+                params.leftMargin = (x * density).toInt()
+                params.topMargin = (y * density).toInt()
+                if (browser.layoutParams !== params) browser.layoutParams = params
+                else browser.requestLayout()
+                browser.visibility = View.VISIBLE
+            }
+        }
+
+        @JavascriptInterface
+        fun reloadFrame(id: String) {
+            runOnUiThread { workUpViews[id]?.reload() }
+        }
+    }
 
     private fun createLoadingPanel() {
         loadingPanel = FrameLayout(this).apply {
@@ -274,12 +383,14 @@ class MainActivity : Activity() {
     override fun onPause() {
         saveState()
         if (::mainWeb.isInitialized) mainWeb.onPause()
+        workUpViews.values.forEach { it.onPause() }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         if (::mainWeb.isInitialized) mainWeb.onResume()
+        workUpViews.values.forEach { it.onResume() }
     }
 
     @Deprecated("Deprecated in Android API 33")
@@ -310,6 +421,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        workUpViews.values.forEach { it.stopLoading(); it.destroy() }
+        workUpViews.clear()
         if (::mainWeb.isInitialized) {
             mainWeb.stopLoading()
             mainWeb.destroy()
