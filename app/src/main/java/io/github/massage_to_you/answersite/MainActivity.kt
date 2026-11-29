@@ -402,12 +402,14 @@ class MainActivity : Activity() {
     override fun onPause() {
         saveState()
         if (::mainWeb.isInitialized) mainWeb.onPause()
+        workUpViews.forEach { it.onPause() }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         if (::mainWeb.isInitialized) mainWeb.onResume()
+        workUpViews.forEach { it.onResume() }
     }
 
     @Deprecated("Deprecated in Android API 33")
