@@ -25,11 +25,14 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 /** Native Android shell for the existing Answer Site website. */
 class MainActivity : Activity() {
     companion object {
         private const val SITE_URL = "https://massage-to-you.github.io/Answer-site-/login.html"
+        private const val WORKUP_URL = "https://workupjob.com/"
         private const val PREFS = "answer_site_native_state"
         private const val KEY_MAIN_URL = "main_url"
         private const val KEY_SCROLL_Y = "scroll_y"
@@ -44,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
     private lateinit var retryButton: TextView
+    private var dualBrowserPanel: FrameLayout? = null
+    private val workUpViews = mutableListOf<WebView>()
     private var lastMainUrl = SITE_URL
     private var restoreScrollY = 0
     private var pageLoaded = false
@@ -146,6 +151,21 @@ class MainActivity : Activity() {
             }
         }
         root.addView(mainWeb, FrameLayout.LayoutParams(-1, -1))
+        val dualButton = TextView(this).apply {
+            text = "2× WorkUp"
+            tag = "dual_browser_button"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(BLUE, NEON)).apply { cornerRadius = dp(24).toFloat() }
+            elevation = dp(8).toFloat()
+            setOnClickListener { openDualBrowser() }
+        }
+        root.addView(dualButton, FrameLayout.LayoutParams(-2, dp(48), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(12), dp(12), dp(16), dp(22))
+        })
         createLoadingPanel()
         setContentView(root)
 
@@ -155,6 +175,115 @@ class MainActivity : Activity() {
         } else {
             loadSite()
         }
+    }
+
+
+    private fun openDualBrowser() {
+        if (dualBrowserPanel != null) return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            android.widget.Toast.makeText(this, "আলাদা Login Session চালাতে Android System WebView আপডেট প্রয়োজন।", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+
+        mainWeb.visibility = View.GONE
+        root.findViewWithTag<View>("dual_browser_button")?.visibility = View.GONE
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(BG)
+        }
+        val toolbar = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(12), dp(10))
+            setBackgroundColor(0xFF101827.toInt())
+        }
+        val title = TextView(this).apply {
+            text = "WorkUp Dual Browser"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
+        toolbar.addView(title, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+        val close = TextView(this).apply {
+            text = "বন্ধ করুন  ✕"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(0xFF263449.toInt(), dp(18))
+            setOnClickListener { closeDualBrowser() }
+        }
+        toolbar.addView(close)
+        panel.addView(toolbar, android.widget.LinearLayout.LayoutParams(-1, -2))
+
+        val first = createWorkUpCard("Account 1", "workup_account_1")
+        val second = createWorkUpCard("Account 2", "workup_account_2")
+        panel.addView(first, android.widget.LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            setMargins(dp(10), dp(8), dp(10), dp(4))
+        })
+        panel.addView(second, android.widget.LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            setMargins(dp(10), dp(4), dp(10), dp(10))
+        })
+        dualBrowserPanel = FrameLayout(this).apply { addView(panel, FrameLayout.LayoutParams(-1, -1)) }
+        root.addView(dualBrowserPanel, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWorkUpCard(accountName: String, profileName: String): View {
+        val card = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            background = rounded(0xFF111B2B.toInt(), dp(14))
+            clipToOutline = true
+        }
+        val header = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(7), dp(10), dp(7))
+        }
+        val label = TextView(this).apply {
+            text = accountName
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
+        header.addView(label, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+        val refresh = TextView(this).apply {
+            text = "↻"
+            textSize = 23f
+            setTextColor(0xFF7DD3FC.toInt())
+            setPadding(dp(12), dp(2), dp(12), dp(2))
+        }
+        header.addView(refresh)
+        card.addView(header, android.widget.LinearLayout.LayoutParams(-1, -2))
+
+        val browser = WebView(this)
+        WebViewCompat.setProfile(browser, profileName)
+        browser.setBackgroundColor(Color.WHITE)
+        browser.settings.javaScriptEnabled = true
+        browser.settings.domStorageEnabled = true
+        browser.settings.databaseEnabled = true
+        browser.settings.loadsImagesAutomatically = true
+        browser.settings.javaScriptCanOpenWindowsAutomatically = true
+        browser.settings.setSupportMultipleWindows(false)
+        browser.settings.mediaPlaybackRequiresUserGesture = false
+        browser.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
+        }
+        browser.webChromeClient = WebChromeClient()
+        refresh.setOnClickListener { browser.reload() }
+        card.addView(browser, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+        workUpViews.add(browser)
+        browser.loadUrl(WORKUP_URL)
+        return card
+    }
+
+    private fun closeDualBrowser() {
+        dualBrowserPanel?.let { root.removeView(it) }
+        dualBrowserPanel = null
+        workUpViews.forEach { it.stopLoading(); it.destroy() }
+        workUpViews.clear()
+        mainWeb.visibility = View.VISIBLE
+        root.findViewWithTag<View>("dual_browser_button")?.visibility = View.VISIBLE
     }
 
     private fun createLoadingPanel() {
@@ -304,11 +433,14 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Android API 33")
     override fun onBackPressed() {
+        if (dualBrowserPanel != null) { closeDualBrowser(); return }
         if (::mainWeb.isInitialized && mainWeb.canGoBack()) mainWeb.goBack()
         else super.onBackPressed()
     }
 
     override fun onDestroy() {
+        workUpViews.forEach { it.stopLoading(); it.destroy() }
+        workUpViews.clear()
         if (::mainWeb.isInitialized) {
             mainWeb.stopLoading()
             mainWeb.destroy()
