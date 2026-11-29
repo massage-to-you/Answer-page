@@ -234,11 +234,30 @@ class MainActivity : Activity() {
             """.trimIndent(), null)
     }
 
+    private var expandedWorkUpFrameId: String? = null
+
     private inner class WorkUpBridge {
+        @JavascriptInterface
+        fun setExpandedFrame(id: String) {
+            runOnUiThread {
+                expandedWorkUpFrameId = id.takeIf { it.isNotBlank() }
+                workUpViews.forEach { (frameId, browser) ->
+                    if (expandedWorkUpFrameId != null && frameId != expandedWorkUpFrameId) {
+                        browser.visibility = View.INVISIBLE
+                    }
+                }
+                expandedWorkUpFrameId?.let { workUpViews[it]?.bringToFront() }
+            }
+        }
+
         @JavascriptInterface
         fun setFrameRect(id: String, x: Float, y: Float, width: Float, height: Float, visible: Boolean) {
             runOnUiThread {
                 val browser = workUpViews[id] ?: return@runOnUiThread
+                if (expandedWorkUpFrameId != null && id != expandedWorkUpFrameId) {
+                    browser.visibility = View.INVISIBLE
+                    return@runOnUiThread
+                }
                 if (!visible || width <= 2f || height <= 2f) {
                     browser.visibility = View.INVISIBLE
                     return@runOnUiThread
