@@ -192,7 +192,41 @@ class MainActivity : Activity() {
             browser.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
             }
-            browser.webChromeClient = WebChromeClient()
+            browser.webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    uploadFileCallback?.onReceiveValue(null)
+                    uploadFileCallback = filePathCallback
+                    val acceptTypes = fileChooserParams?.acceptTypes
+                        ?.filter { it.isNotBlank() && it != "*/*" }
+                        .orEmpty()
+                    val mimeType = when {
+                        acceptTypes.isEmpty() -> "*/*"
+                        acceptTypes.size == 1 -> acceptTypes.first()
+                        else -> "*/*"
+                    }
+                    val chooserIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = mimeType
+                        if (acceptTypes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes.toTypedArray())
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    }
+                    return try {
+                        startActivityForResult(
+                            Intent.createChooser(chooserIntent, "ছবি নির্বাচন করুন"),
+                            FILE_CHOOSER_REQUEST_CODE
+                        )
+                        true
+                    } catch (_: Exception) {
+                        uploadFileCallback?.onReceiveValue(null)
+                        uploadFileCallback = null
+                        false
+                    }
+                }
+            }
             val lp = FrameLayout.LayoutParams(1, 1)
             browser.visibility = View.INVISIBLE
             root.addView(browser, lp)
