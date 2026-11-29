@@ -205,8 +205,9 @@ class MainActivity : Activity() {
                       const frame = document.getElementById(id);
                       if (!frame || !window.AnswerNativeBridge) return;
                       const rect = frame.getBoundingClientRect();
-                      const style = getComputedStyle(frame);
-                      const visible = style.display !== 'none' && style.visibility !== 'hidden' &&
+                      const card = frame.closest('.window-card') || frame.parentElement;
+                      const cardStyle = card ? getComputedStyle(card) : null;
+                      const visible = (!cardStyle || cardStyle.display !== 'none') &&
                         rect.width > 2 && rect.height > 2 && rect.bottom > 0 && rect.right > 0 &&
                         rect.top < window.innerHeight && rect.left < window.innerWidth;
                       if (frame.getAttribute('data-native-frame') !== '1') {
