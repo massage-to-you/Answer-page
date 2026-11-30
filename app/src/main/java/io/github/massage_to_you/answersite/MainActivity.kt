@@ -303,6 +303,8 @@ class MainActivity : Activity() {
         expandedWorkUpFrameId = null
         workUpFrameGeometry.clear()
         workUpViews.values.forEach { it.visibility = View.INVISIBLE }
+        workUpOverlays.values.forEach { it.visibility = View.GONE }
+        workUpGlowAnimators.values.forEach { it.cancel() }
     }
 
     /** Keep native browser surfaces anchored to their iframe document positions during fast scrolls. */
@@ -415,8 +417,11 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setMenuOpen(open: Boolean) {
             runOnUiThread {
-                if (open) workUpViews.values.forEach { it.visibility = View.INVISIBLE }
-                else updateWorkUpFramePositions()
+                if (open) {
+                    workUpViews.values.forEach { it.visibility = View.INVISIBLE }
+                    workUpOverlays.values.forEach { it.visibility = View.GONE }
+                    workUpGlowAnimators.values.forEach { it.cancel() }
+                } else updateWorkUpFramePositions()
             }
         }
 
