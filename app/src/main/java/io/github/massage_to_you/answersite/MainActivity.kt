@@ -1,6 +1,7 @@
 package io.github.massage_to_you.answersite
 
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -51,6 +52,8 @@ class MainActivity : Activity() {
     private var restoreScrollY = 0
     private var pageLoaded = false
     private val workUpViews = mutableMapOf<String, WebView>()
+    private val workUpOverlays = mutableMapOf<String, FrameLayout>()
+    private val workUpGlowAnimators = mutableMapOf<String, ValueAnimator>()
     private data class WorkUpFrameGeometry(val documentX: Float, val documentY: Float, val width: Float, val height: Float, val visible: Boolean)
     private val workUpFrameGeometry = mutableMapOf<String, WorkUpFrameGeometry>()
     private val workUpFrames = mapOf("ui-win1-frame" to "workup_account_1", "ui-win2-frame" to "workup_account_2")
@@ -243,6 +246,7 @@ class MainActivity : Activity() {
             browser.visibility = View.INVISIBLE
             root.addView(browser, lp)
             workUpViews[frameId] = browser
+            createNativeWorkUpOverlay(frameId)
             browser.loadUrl("https://workupjob.com/")
         }
         mainWeb.evaluateJavascript("""
@@ -324,7 +328,87 @@ class MainActivity : Activity() {
             params.topMargin = mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY
             browser.layoutParams = params
             browser.visibility = View.VISIBLE
+            workUpOverlays[id]?.let { overlay ->
+                val overlayParams = FrameLayout.LayoutParams(params.width, params.height).apply {
+                    leftMargin = params.leftMargin
+                    topMargin = params.topMargin
+                }
+                overlay.layoutParams = overlayParams
+                val isExpanded = expandedWorkUpFrameId == id
+                overlay.visibility = if (isExpanded) View.VISIBLE else View.GONE
+                if (isExpanded) overlay.bringToFront()
+            }
         }
+    }
+
+    /** Native controls are placed above the separate WorkUp WebView, not inside its iframe. */
+    private fun createNativeWorkUpOverlay(id: String) {
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            visibility = View.GONE
+            isClickable = false
+        }
+        val glow = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(2), NEON)
+            }
+            isClickable = false
+        }
+        overlay.addView(glow, FrameLayout.LayoutParams(-1, -1))
+        val controls = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = GradientDrawable().apply {
+                setColor(0xF0081A2B.toInt())
+                cornerRadius = dp(8).toFloat()
+            }
+            isClickable = true
+        }
+        fun control(label: String, color: Int, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(0xFF12334B.toInt())
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(1), color)
+                }
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+            }
+        controls.addView(control("Shrink", NEON) {
+            mainWeb.evaluateJavascript(
+                """(function(){var f=document.getElementById('$id');if(!f)return;var c=f.closest('.window-card');if(!c)return;var b=c.querySelector(".window-controls button[id$='ExpandBtn']");if(window.toggleExpandWindow)window.toggleExpandWindow(c.id,b);})()""",
+                null
+            )
+        }, android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        controls.addView(control("Reload", 0xFF22C55E.toInt()) {
+            workUpViews[id]?.reload()
+            mainWeb.postDelayed({ updateWorkUpFramePositions() }, 180)
+            mainWeb.postDelayed({ updateWorkUpFramePositions() }, 500)
+        })
+        overlay.addView(controls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+        root.addView(overlay, FrameLayout.LayoutParams(1, 1))
+        workUpOverlays[id] = overlay
+        val animator = ValueAnimator.ofFloat(0.35f, 1f).apply {
+            duration = 1500L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            addUpdateListener {
+                val alpha = it.animatedValue as Float
+                glow.alpha = 0.55f + alpha * 0.45f
+                glow.elevation = dp(4).toFloat() + dp(12) * alpha
+            }
+        }
+        workUpGlowAnimators[id] = animator
     }
 
     private inner class WorkUpBridge {
@@ -340,6 +424,13 @@ class MainActivity : Activity() {
         fun setExpandedFrame(id: String) {
             runOnUiThread {
                 expandedWorkUpFrameId = id.takeIf { it.isNotBlank() }
+                workUpOverlays.forEach { (frameId, overlay) ->
+                    val active = expandedWorkUpFrameId == frameId
+                    overlay.visibility = if (active) View.VISIBLE else View.GONE
+                    val animator = workUpGlowAnimators[frameId]
+                    if (active && animator?.isStarted != true) animator?.start()
+                    if (!active && animator?.isStarted == true) animator.cancel()
+                }
                 workUpViews.forEach { (frameId, browser) ->
                     if (expandedWorkUpFrameId != null && frameId != expandedWorkUpFrameId) {
                         browser.visibility = View.INVISIBLE
