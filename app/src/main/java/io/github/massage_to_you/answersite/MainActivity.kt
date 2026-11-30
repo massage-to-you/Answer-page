@@ -151,7 +151,9 @@ class MainActivity : Activity() {
                         if (url.contains("login.html", ignoreCase = true)) {
                             hideNativeWorkUpFrames()
                         } else {
-                            installNativeWorkUpFrames()
+                            // WorkUp overlays are installed only after the website signals that
+                            // authentication, profile data, and the requested section are ready.
+                            hideNativeWorkUpFrames()
                         }
                     }
                 }
@@ -343,6 +345,15 @@ class MainActivity : Activity() {
         }
 
 
+
+        @JavascriptInterface
+        fun pageReady() {
+            runOnUiThread {
+                if (pageLoaded && !lastMainUrl.contains("login.html", ignoreCase = true)) {
+                    installNativeWorkUpFrames()
+                }
+            }
+        }
 
         @JavascriptInterface
         fun reloadFrame(id: String) {
