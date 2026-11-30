@@ -371,7 +371,18 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun reloadFrame(id: String) {
-            runOnUiThread { workUpViews[id]?.reload() }
+            runOnUiThread {
+                val browser = workUpViews[id] ?: return@runOnUiThread
+                // Keep the native WebView attached to its last measured parent-frame
+                // rectangle while Chromium reloads the WorkUp page.
+                val oldVisibility = browser.visibility
+                browser.reload()
+                browser.visibility = oldVisibility
+                updateWorkUpFramePositions()
+                mainWeb.postDelayed({ updateWorkUpFramePositions() }, 180)
+                mainWeb.postDelayed({ updateWorkUpFramePositions() }, 500)
+                mainWeb.postDelayed({ updateWorkUpFramePositions() }, 1000)
+            }
         }
     }
 
