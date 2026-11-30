@@ -134,6 +134,7 @@ class MainActivity : Activity() {
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     if (isTrustedSite(url)) lastMainUrl = url
+                    if (url.contains("login.html", ignoreCase = true)) hideNativeWorkUpFrames()
                     pageLoaded = false
                     showLoading("Answer Site লোড হচ্ছে…", true)
                 }
@@ -147,7 +148,11 @@ class MainActivity : Activity() {
                         }
                         saveState()
                         hideLoading()
-                        installNativeWorkUpFrames()
+                        if (url.contains("login.html", ignoreCase = true)) {
+                            hideNativeWorkUpFrames()
+                        } else {
+                            installNativeWorkUpFrames()
+                        }
                     }
                 }
 
@@ -280,6 +285,13 @@ class MainActivity : Activity() {
     }
 
     private var expandedWorkUpFrameId: String? = null
+
+    /** Hide native WorkUp WebViews after a forced logout returns to the login page. */
+    private fun hideNativeWorkUpFrames() {
+        expandedWorkUpFrameId = null
+        workUpFrameGeometry.clear()
+        workUpViews.values.forEach { it.visibility = View.INVISIBLE }
+    }
 
     /** Keep native browser surfaces anchored to their iframe document positions during fast scrolls. */
     private fun updateWorkUpFramePositions() {
