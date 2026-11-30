@@ -74,6 +74,11 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply { setBackgroundColor(BG) }
         mainWeb = WebView(this).apply {
             setBackgroundColor(BG)
+            // Allow Android Autofill services (including Google Password Manager)
+            // to recognize and fill the website's username/password fields.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             // Slightly enlarge website text for comfortable mobile reading.
