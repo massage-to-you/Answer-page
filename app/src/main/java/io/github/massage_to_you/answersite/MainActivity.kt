@@ -250,7 +250,13 @@ class MainActivity : Activity() {
                   if (window.__answerNativeWorkUpInstalled) return;
                   window.__answerNativeWorkUpInstalled = true;
                   const ids = ['ui-win1-frame', 'ui-win2-frame'];
+                  function syncMenu() {
+                    const open = document.body.classList.contains('menu-open');
+                    try { window.AnswerNativeBridge.setMenuOpen(open); } catch (_) {}
+                  }
                   function update() {
+                    syncMenu();
+                    if (document.body.classList.contains('menu-open')) return;
                     ids.forEach(function(id) {
                       const frame = document.getElementById(id);
                       if (!frame || !window.AnswerNativeBridge) return;
@@ -323,6 +329,14 @@ class MainActivity : Activity() {
 
     private inner class WorkUpBridge {
         @JavascriptInterface
+        fun setMenuOpen(open: Boolean) {
+            runOnUiThread {
+                if (open) workUpViews.values.forEach { it.visibility = View.INVISIBLE }
+                else updateWorkUpFramePositions()
+            }
+        }
+
+        @JavascriptInterface
         fun setExpandedFrame(id: String) {
             runOnUiThread {
                 expandedWorkUpFrameId = id.takeIf { it.isNotBlank() }
@@ -388,12 +402,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         content.addView(heading)
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = false
-            max = 100
-            progress = 5
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyle).apply {
+            isIndeterminate = true
         }
-        content.addView(progressBar, android.widget.LinearLayout.LayoutParams(dp(190), dp(4)).apply {
+        content.addView(progressBar, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             topMargin = dp(24); bottomMargin = dp(16)
         })
         statusText = TextView(this).apply {
