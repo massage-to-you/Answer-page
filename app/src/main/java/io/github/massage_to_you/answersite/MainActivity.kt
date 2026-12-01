@@ -345,69 +345,35 @@ class MainActivity : Activity() {
 
     /** Native controls are placed above the separate WorkUp WebView, not inside its iframe. */
     private fun createNativeWorkUpOverlay(id: String) {
+        // The HTML header owns the Expand/Shrink and Reload buttons.
+        // This native overlay only draws a square blue outline around the expanded frame.
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             visibility = View.GONE
             isClickable = false
+            isFocusable = false
         }
         val glow = View(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = 0f
                 setStroke(dp(2), NEON)
             }
             isClickable = false
+            isFocusable = false
         }
         overlay.addView(glow, FrameLayout.LayoutParams(-1, -1))
-        val controls = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            background = GradientDrawable().apply {
-                setColor(0xF0081A2B.toInt())
-                cornerRadius = dp(8).toFloat()
-            }
-            isClickable = true
-        }
-        fun control(label: String, color: Int, action: () -> Unit): TextView =
-            TextView(this).apply {
-                text = label
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    setColor(0xFF12334B.toInt())
-                    cornerRadius = dp(7).toFloat()
-                    setStroke(dp(1), color)
-                }
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { action() }
-            }
-        controls.addView(control("Shrink", NEON) {
-            mainWeb.evaluateJavascript(
-                """(function(){var f=document.getElementById('$id');if(!f)return;var c=f.closest('.window-card');if(!c)return;var b=c.querySelector(".window-controls button[id$='ExpandBtn']");if(window.toggleExpandWindow)window.toggleExpandWindow(c.id,b);})()""",
-                null
-            )
-        }, android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-        controls.addView(control("Reload", 0xFF22C55E.toInt()) {
-            workUpViews[id]?.reload()
-            mainWeb.postDelayed({ updateWorkUpFramePositions() }, 180)
-            mainWeb.postDelayed({ updateWorkUpFramePositions() }, 500)
-        })
-        overlay.addView(controls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         root.addView(overlay, FrameLayout.LayoutParams(1, 1))
         workUpOverlays[id] = overlay
-        val animator = ValueAnimator.ofFloat(0.35f, 1f).apply {
-            duration = 1500L
+
+        val animator = ValueAnimator.ofFloat(0.30f, 1f).apply {
+            duration = 1800L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             addUpdateListener {
                 val alpha = it.animatedValue as Float
-                glow.alpha = 0.55f + alpha * 0.45f
-                glow.elevation = dp(4).toFloat() + dp(12) * alpha
+                glow.alpha = 0.45f + alpha * 0.55f
+                glow.elevation = dp(2).toFloat() + dp(8) * alpha
             }
         }
         workUpGlowAnimators[id] = animator
