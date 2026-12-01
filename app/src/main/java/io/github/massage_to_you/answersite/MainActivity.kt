@@ -289,7 +289,8 @@ class MainActivity : Activity() {
                     attributeFilter: ['class', 'style', 'src']
                   });
                   if (window.ResizeObserver) new ResizeObserver(update).observe(document.body);
-                  setInterval(update, 350);
+                  // Avoid a permanent polling loop; scroll, resize, mutation and
+                  // ResizeObserver events already keep the native frames aligned.
                   update();
                 })();
             """.trimIndent(), null)
@@ -568,15 +569,38 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         saveState()
-        if (::mainWeb.isInitialized) mainWeb.onPause()
-        workUpViews.values.forEach { it.onPause() }
+        // Pause WebView timers while backgrounded without clearing login/session storage.
+        WebView.pauseTimers()
+        if (::mainWeb.isInitialized) {
+            mainWeb.onPause()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                mainWeb.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
+            }
+        }
+        workUpViews.values.forEach {
+            it.onPause()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                it.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
+            }
+        }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::mainWeb.isInitialized) mainWeb.onResume()
-        workUpViews.values.forEach { it.onResume() }
+        WebView.resumeTimers()
+        if (::mainWeb.isInitialized) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                mainWeb.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
+            }
+            mainWeb.onResume()
+        }
+        workUpViews.values.forEach {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                it.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
+            }
+            it.onResume()
+        }
     }
 
     @Deprecated("Deprecated in Android API 33")
