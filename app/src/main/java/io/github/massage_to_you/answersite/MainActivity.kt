@@ -325,9 +325,13 @@ class MainActivity : Activity() {
             val params = browser.layoutParams as? FrameLayout.LayoutParams
                 ?: FrameLayout.LayoutParams(1, 1)
             params.width = (geometry.width * density).toInt().coerceAtLeast(1)
-            params.height = (geometry.height * density).toInt().coerceAtLeast(1)
+            // In expanded mode, the embedded WorkUp WebView has a small top inset
+            // compared with the HTML frame rectangle. Align its content with the
+            // visible quad border so no page strip leaks above the frame.
+            val expandedTopInset = if (expandedWorkUpFrameId == id) dp(16) else 0
+            params.height = ((geometry.height * density).toInt() - expandedTopInset).coerceAtLeast(1)
             params.leftMargin = mainWeb.left + (geometry.documentX * density).toInt() - mainWeb.scrollX
-            params.topMargin = mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY
+            params.topMargin = mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY + expandedTopInset
             browser.layoutParams = params
             browser.visibility = View.VISIBLE
             workUpOverlays[id]?.let { overlay ->
