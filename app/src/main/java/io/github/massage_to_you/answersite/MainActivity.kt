@@ -127,7 +127,7 @@ class MainActivity : Activity() {
 
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     progressBar.progress = newProgress
-                    if (newProgress >= 100 && pageLoaded) hideLoading()
+                    // Wait for the website's Firebase/auth readiness callback before hiding.
                 }
             }
             webViewClient = object : WebViewClient() {
@@ -137,7 +137,8 @@ class MainActivity : Activity() {
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     if (isTrustedSite(url)) lastMainUrl = url
-                    if (url.contains("login.html", ignoreCase = true)) hideNativeWorkUpFrames()
+                    // Keep native WorkUp windows hidden while the main page reloads.
+                    hideNativeWorkUpFrames()
                     pageLoaded = false
                     showLoading("Answer Site লোড হচ্ছে…", true)
                 }
@@ -150,14 +151,12 @@ class MainActivity : Activity() {
                             view.post { view.scrollTo(0, restoreScrollY); restoreScrollY = 0 }
                         }
                         saveState()
-                        hideLoading()
                         if (url.contains("login.html", ignoreCase = true)) {
+                            // Login has no authenticated Home-ready callback.
                             hideNativeWorkUpFrames()
-                        } else {
-                            // WorkUp overlays are installed only after the website signals that
-                            // authentication, profile data, and the requested section are ready.
-                            hideNativeWorkUpFrames()
+                            hideLoading()
                         }
+                        // Home's pageReady() callback removes the loading cover after Firebase/auth setup.
                     }
                 }
 
@@ -434,6 +433,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (pageLoaded && !lastMainUrl.contains("login.html", ignoreCase = true)) {
                     installNativeWorkUpFrames()
+                    hideLoading()
                 }
             }
         }
