@@ -409,7 +409,12 @@ class MainActivity : Activity() {
                         browser.visibility = View.INVISIBLE
                     }
                 }
-                expandedWorkUpFrameId?.let { workUpViews[it]?.bringToFront() }
+                // Do not bring the native browser above the HTML action row.
+                // Keep the transparent native border overlay above the browser instead.
+                updateWorkUpFramePositions()
+                expandedWorkUpFrameId?.let { id ->
+                    workUpOverlays[id]?.bringToFront()
+                }
             }
         }
 
