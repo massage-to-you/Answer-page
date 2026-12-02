@@ -576,7 +576,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         saveState()
         // Pause WebView timers while backgrounded without clearing login/session storage.
-        WebView.pauseTimers()
+        if (::mainWeb.isInitialized) mainWeb.pauseTimers()
         if (::mainWeb.isInitialized) {
             mainWeb.onPause()
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -594,7 +594,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        WebView.resumeTimers()
+        if (::mainWeb.isInitialized) mainWeb.resumeTimers()
         if (::mainWeb.isInitialized) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 mainWeb.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
