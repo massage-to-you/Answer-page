@@ -33,7 +33,7 @@ import android.widget.TextView
 /** Native Android shell for the existing Answer Site website. */
 class MainActivity : Activity() {
     companion object {
-        private const val SITE_URL = "https://massage-to-you.github.io/Answer-site-/login.html"
+        private const val SITE_URL = "https://massage-to-you.github.io/Answer-site/login.html"
         private const val PREFS = "answer_site_native_state"
         private const val KEY_MAIN_URL = "main_url"
         private const val KEY_SCROLL_Y = "scroll_y"
@@ -71,7 +71,13 @@ class MainActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        lastMainUrl = prefs.getString(KEY_MAIN_URL, SITE_URL) ?: SITE_URL
+        // Migrate the old incorrect Pages path saved by previous APK builds.
+        lastMainUrl = (prefs.getString(KEY_MAIN_URL, SITE_URL) ?: SITE_URL)
+            .replace("massage-to-you.github.io/Answer-site-/", "massage-to-you.github.io/Answer-site/")
+        if (!lastMainUrl.startsWith("https://massage-to-you.github.io/Answer-site/")) {
+            lastMainUrl = SITE_URL
+        }
+        prefs.edit().putString(KEY_MAIN_URL, lastMainUrl).apply()
         restoreScrollY = prefs.getInt(KEY_SCROLL_Y, 0)
 
         root = FrameLayout(this).apply { setBackgroundColor(BG) }
