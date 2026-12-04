@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.view.autofill.AutofillManager
 import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
@@ -141,7 +142,12 @@ class MainActivity : Activity() {
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    return false
+                    return openExternalLink(request.url)
+                }
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                    return openExternalLink(Uri.parse(url))
                 }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -451,6 +457,17 @@ class MainActivity : Activity() {
 
 
         @JavascriptInterface
+        fun loginSucceeded() {
+            runOnUiThread {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    try {
+                        getSystemService(AutofillManager::class.java)?.commit()
+                    } catch (_: Exception) { }
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun pageReady() {
             runOnUiThread {
                 homeReadySignalReceived = true
@@ -561,6 +578,34 @@ class MainActivity : Activity() {
         val network = cm.activeNetwork ?: return false
         val capabilities = cm.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /**
+     * Keep Answer Site pages inside the app. Send YouTube, Telegram and other
+     * external web links to Android so the installed app/browser can handle them.
+     */
+    private fun openExternalLink(uri: Uri): Boolean {
+        val scheme = (uri.scheme ?: "").lowercase()
+        if (scheme == "about" || scheme == "javascript" || scheme == "data") return false
+        if (scheme == "http" || scheme == "https") {
+            if (uri.host.equals("massage-to-you.github.io", ignoreCase = true)) return false
+        } else if (scheme != "tg") {
+            return false
+        }
+
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            // Telegram's HTTPS page can still open in a browser if its app is absent.
+            if (scheme == "tg") {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (_: Exception) { false }
+            } else false
+        }
     }
 
     private fun isTrustedSite(url: String): Boolean = try {
