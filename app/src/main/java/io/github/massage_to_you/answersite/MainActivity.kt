@@ -162,8 +162,12 @@ class MainActivity : Activity() {
                             // Login has no authenticated Home-ready callback.
                             hideNativeWorkUpFrames()
                             hideLoading()
+                        } else if (homeReadySignalReceived) {
+                            // Website setup may finish before WebView fires onPageFinished.
+                            installNativeWorkUpFrames()
+                            hideLoading()
                         }
-                        // Home's pageReady() callback removes the loading cover after Firebase/auth setup.
+                        // Otherwise Home's pageReady() callback completes the handshake.
                     }
                 }
 
