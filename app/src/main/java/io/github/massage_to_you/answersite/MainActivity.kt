@@ -83,6 +83,7 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply { setBackgroundColor(BG) }
         mainWeb = WebView(this).apply {
             setBackgroundColor(BG)
+            overScrollMode = View.OVER_SCROLL_ALWAYS
             // Allow Android Autofill services (including Google Password Manager)
             // to recognize and fill the website's username/password fields.
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -200,6 +201,7 @@ class MainActivity : Activity() {
         workUpFrames.forEach { (frameId, profile) ->
             if (workUpViews.containsKey(frameId)) return@forEach
             val browser = WebView(this)
+            browser.overScrollMode = View.OVER_SCROLL_ALWAYS
             WebViewCompat.setProfile(browser, profile)
             browser.setBackgroundColor(Color.WHITE)
             browser.settings.javaScriptEnabled = true
