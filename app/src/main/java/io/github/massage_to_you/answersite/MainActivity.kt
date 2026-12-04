@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     private var lastMainUrl = SITE_URL
     private var restoreScrollY = 0
     private var pageLoaded = false
+    private var homeReadySignalReceived = false
+    private var nativeMenuOpen = false
     private val workUpViews = mutableMapOf<String, WebView>()
     private val workUpOverlays = mutableMapOf<String, FrameLayout>()
     private val workUpGlowAnimators = mutableMapOf<String, ValueAnimator>()
@@ -144,7 +146,8 @@ class MainActivity : Activity() {
 
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     if (isTrustedSite(url)) lastMainUrl = url
-                    // Keep native WorkUp windows hidden while the main page reloads.
+                    homeReadySignalReceived = false
+                    nativeMenuOpen = false
                     hideNativeWorkUpFrames()
                     pageLoaded = false
                     showLoading("Answer Site লোড হচ্ছে…", true)
@@ -322,6 +325,11 @@ class MainActivity : Activity() {
     /** Keep native browser surfaces anchored to their iframe document positions during fast scrolls. */
     private fun updateWorkUpFramePositions() {
         if (!::mainWeb.isInitialized || !::root.isInitialized) return
+        if (nativeMenuOpen) {
+            workUpViews.values.forEach { it.visibility = View.INVISIBLE }
+            workUpOverlays.values.forEach { it.visibility = View.GONE }
+            return
+        }
         val density = resources.displayMetrics.density
         workUpFrameGeometry.forEach { (id, geometry) ->
             val browser = workUpViews[id] ?: return@forEach
@@ -397,6 +405,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun setMenuOpen(open: Boolean) {
             runOnUiThread {
+                nativeMenuOpen = open
                 if (open) {
                     workUpViews.values.forEach { it.visibility = View.INVISIBLE }
                     workUpOverlays.values.forEach { it.visibility = View.GONE }
@@ -444,6 +453,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun pageReady() {
             runOnUiThread {
+                homeReadySignalReceived = true
                 if (pageLoaded && !lastMainUrl.contains("login.html", ignoreCase = true)) {
                     installNativeWorkUpFrames()
                     hideLoading()
