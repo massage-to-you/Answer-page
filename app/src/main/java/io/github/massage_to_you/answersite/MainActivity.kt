@@ -458,12 +458,23 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun loginSucceeded() {
+            // The website waits for this callback before navigating away, so the
+            // WebView's username/password virtual structure remains available
+            // while Android's Autofill service processes the successful login.
             runOnUiThread {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    try {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                         getSystemService(AutofillManager::class.java)?.commit()
-                    } catch (_: Exception) { }
-                }
+                    }
+                } catch (_: Exception) { }
+                mainWeb.postDelayed({
+                    if (::mainWeb.isInitialized && !isFinishing && !isDestroyed) {
+                        mainWeb.evaluateJavascript(
+                            "window.answerNativeAutofillCommitted && window.answerNativeAutofillCommitted();",
+                            null
+                        )
+                    }
+                }, 250L)
             }
         }
 
