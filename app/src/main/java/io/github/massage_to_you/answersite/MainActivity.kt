@@ -156,7 +156,7 @@ class MainActivity : Activity() {
                     nativeMenuOpen = false
                     hideNativeWorkUpFrames()
                     pageLoaded = false
-                    showLoading("Answer Site লোড হচ্ছে…", true)
+                    showLoading("Preparing your experience...", true)
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
@@ -183,7 +183,7 @@ class MainActivity : Activity() {
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
-                        showLoading("পেজ লোড করা যাচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।", false)
+                        showLoading("Unable to load the page. Check your internet connection and try again.", false)
                     }
                 }
             }
@@ -503,57 +503,65 @@ class MainActivity : Activity() {
         val content = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(32), dp(24), dp(32), dp(24))
+            setPadding(dp(30), dp(24), dp(30), dp(24))
         }
-        val logo = TextView(this).apply {
-            text = "A"
-            textSize = 34f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(BLUE, NEON)).apply { cornerRadius = dp(22).toFloat() }
+
+        // Minimal premium loader: no app icon, initials or brand logo.
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyle).apply {
+            isIndeterminate = true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(NEON)
+            }
         }
-        content.addView(logo, android.widget.LinearLayout.LayoutParams(dp(76), dp(76)).apply { bottomMargin = dp(18) })
+        content.addView(progressBar, android.widget.LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+            bottomMargin = dp(24)
+        })
+
         val heading = TextView(this).apply {
-            text = "Answer Site"
-            textSize = 23f
-            typeface = Typeface.DEFAULT_BOLD
+            text = "LOADING"
+            textSize = 13f
+            letterSpacing = 0.22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
         content.addView(heading)
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyle).apply {
-            isIndeterminate = true
-        }
-        content.addView(progressBar, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            topMargin = dp(24); bottomMargin = dp(16)
-        })
+
         statusText = TextView(this).apply {
-            text = "Answer Site লোড হচ্ছে…"
-            textSize = 14f
-            setTextColor(0xFFCBD5E1.toInt())
+            text = "Preparing your experience..."
+            textSize = 13f
+            setTextColor(0xFF94A3B8.toInt())
             gravity = Gravity.CENTER
+            letterSpacing = 0.01f
         }
-        content.addView(statusText)
+        content.addView(statusText, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(9)
+        })
+
         retryButton = TextView(this).apply {
-            text = "আবার চেষ্টা করুন"
-            textSize = 14f
+            text = "TRY AGAIN"
+            textSize = 12f
+            letterSpacing = 0.08f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(dp(22), dp(12), dp(22), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(BLUE, NEON)).apply { cornerRadius = dp(24).toFloat() }
+            setPadding(dp(24), dp(13), dp(24), dp(13))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(BLUE, NEON)).apply {
+                cornerRadius = dp(24).toFloat()
+            }
             visibility = View.GONE
             setOnClickListener { loadSite() }
         }
-        content.addView(retryButton, android.widget.LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(20) })
+        content.addView(retryButton, android.widget.LinearLayout.LayoutParams(-2, -2).apply {
+            topMargin = dp(24)
+        })
         loadingPanel.addView(content, FrameLayout.LayoutParams(-1, -1))
         root.addView(loadingPanel, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun loadSite() {
         if (!hasInternet()) {
-            showLoading("ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। সংযোগ চালু করে আবার চেষ্টা করুন।", false)
+            showLoading("No internet connection. Check your network and try again.", false)
             return
         }
         pageLoaded = false
