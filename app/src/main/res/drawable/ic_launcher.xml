@@ -1,8 +1,48 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#060913" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#1D4ED8" android:pathData="M18,18h72v72h-72z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M54,29a25,25 0,1 0,0 50a25,25 0,1 0,0 -50M54,39a15,15 0,1 1,0 30a15,15 0,1 1,0 -30" />
-    <path android:fillColor="#FFFFFF" android:pathData="M48,45h12v30h-12z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep navy rounded-square background -->
+    <path
+        android:fillColor="#06112F"
+        android:pathData="M18,0h72c9.94,0 18,8.06 18,18v72c0,9.94 -8.06,18 -18,18h-72c-9.94,0 -18,-8.06 -18,-18v-72c0,-9.94 8.06,-18 18,-18z" />
+
+    <!-- Blue question speech bubble -->
+    <path
+        android:fillColor="#087BFF"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M16,35c0,-13.25 10.75,-24 24,-24h15c13.25,0 24,10.75 24,24v15c0,13.25 -10.75,24 -24,24h-17l-13,11 2,-14c-6.7,-4.2 -11,-11.65 -11,-20z" />
+
+    <!-- Question mark -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,31c0,-7.2 5.8,-12 13,-12 7.8,0 13,4.8 13,11.5 0,5.8 -3.1,8.6 -8.2,12.1 -3.4,2.3 -4.8,4.3 -4.8,8.4h-8.5c0,-7.2 2.2,-10.7 7.4,-14.4 4.1,-2.9 5.6,-4.3 5.6,-6.6 0,-2.5 -1.8,-4.1 -4.7,-4.1 -2.8,0 -4.7,1.8 -4.9,5.1zM42.5,56h9v9h-9z" />
+
+    <!-- White answer bubble -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M67,56h24c8.3,0 15,6.7 15,15v8c0,8.3 -6.7,15 -15,15h-7l-8,7 1,-9c-5.9,-2.7 -10,-8.7 -10,-15z" />
+
+    <!-- Blue check mark -->
+    <path
+        android:fillColor="#123B78"
+        android:pathData="M75,75l5,-5 5,5 9,-10 5,5 -14,16z" />
+
+    <!-- Golden graduation cap -->
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M11,17l31,-12 31,12 -31,12z" />
+    <path
+        android:fillColor="#EAB308"
+        android:pathData="M22,22v12c8,7 22,7 30,0v-12l-10,4z" />
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M72,17h3v18h-3z" />
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M70,34a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0" />
 </vector>
