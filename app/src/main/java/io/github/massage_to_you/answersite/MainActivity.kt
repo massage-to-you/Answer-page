@@ -170,26 +170,14 @@ class MainActivity : Activity() {
                         if (url.contains("login.html", ignoreCase = true)) {
                             // Login has no authenticated Home-ready callback.
                             hideNativeWorkUpFrames()
-                            hideLoading()
                         } else if (homeReadySignalReceived) {
-                            // Website setup may finish before WebView fires onPageFinished.
+                            // Home setup completed before the document-finished callback.
                             installNativeWorkUpFrames()
-                            hideLoading()
-                        } else {
-                            // Do not leave the native splash screen spinning forever if
-                            // Firebase startup or a website script prevents pageReady().
-                            // onPageFinished confirms the main HTML document is available;
-                            // the website can continue initializing behind the WebView.
-                            mainWeb.postDelayed({
-                                if (pageLoaded &&
-                                    !homeReadySignalReceived &&
-                                    isTrustedSite(lastMainUrl) &&
-                                    !lastMainUrl.contains("login.html", ignoreCase = true)) {
-                                    installNativeWorkUpFrames()
-                                    hideLoading()
-                                }
-                            }, 8000L)
                         }
+                        // A finished trusted document is enough to dismiss the native
+                        // splash. Firebase and other website initialization may continue
+                        // inside the WebView and must never hold the Android loader open.
+                        hideLoading()
                     }
                 }
 
@@ -589,8 +577,17 @@ class MainActivity : Activity() {
             return
         }
         pageLoaded = false
+        homeReadySignalReceived = false
         showLoading("Answer Site লোড হচ্ছে…", true)
         mainWeb.loadUrl(lastMainUrl.ifBlank { SITE_URL })
+        // Safety timeout: even if WebView never sends onPageFinished (for example,
+        // a stalled network request), stop showing an endless spinner and expose retry.
+        mainWeb.postDelayed({
+            if (!isFinishing && !isDestroyed && loadingPanel.visibility == View.VISIBLE) {
+                if (pageLoaded) hideLoading()
+                else showLoading("Page is taking too long to load. Check your connection and try again.", false)
+            }
+        }, 25000L)
     }
 
     private fun showLoading(message: String, loading: Boolean) {
