@@ -175,8 +175,21 @@ class MainActivity : Activity() {
                             // Website setup may finish before WebView fires onPageFinished.
                             installNativeWorkUpFrames()
                             hideLoading()
+                        } else {
+                            // Do not leave the native splash screen spinning forever if
+                            // Firebase startup or a website script prevents pageReady().
+                            // onPageFinished confirms the main HTML document is available;
+                            // the website can continue initializing behind the WebView.
+                            mainWeb.postDelayed({
+                                if (pageLoaded &&
+                                    !homeReadySignalReceived &&
+                                    isTrustedSite(lastMainUrl) &&
+                                    !lastMainUrl.contains("login.html", ignoreCase = true)) {
+                                    installNativeWorkUpFrames()
+                                    hideLoading()
+                                }
+                            }, 8000L)
                         }
-                        // Otherwise Home's pageReady() callback completes the handshake.
                     }
                 }
 
