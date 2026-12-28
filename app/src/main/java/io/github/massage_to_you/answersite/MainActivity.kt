@@ -493,13 +493,26 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun goBackFrame(id: String) {
             runOnUiThread {
-                val browser = workUpViews[id] ?: return@runOnUiThread
+                val browser = workUpViews[id]
+                if (browser == null) {
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "WorkUp browser is not ready. Please reopen the Home page and try again.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@runOnUiThread
+                }
                 if (browser.canGoBack()) {
                     browser.goBack()
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "Going back…",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                 } else {
                     android.widget.Toast.makeText(
                         this@MainActivity,
-                        "No previous page in this window",
+                        "No previous page in this WorkUp window.",
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 }
