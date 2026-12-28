@@ -95,7 +95,7 @@ class MainActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             // Slightly enlarge website text for comfortable mobile reading.
-            settings.textZoom = 115
+            settings.textZoom = 100
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = false
             settings.databaseEnabled = true
@@ -197,6 +197,16 @@ class MainActivity : Activity() {
         mainWeb.setOnScrollChangeListener { _, _, _, _, _ -> updateWorkUpFramePositions() }
         createLoadingPanel()
         setContentView(root)
+
+        // Android 13+ uses the OnBackInvoked dispatcher for gesture/navigation back.
+        // Register explicitly so the WebView history handler also works on target SDK 35.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) {
+                handleBackNavigation()
+            }
+        }
 
         if (savedInstanceState != null) {
             val restored = mainWeb.restoreState(savedInstanceState)
@@ -757,10 +767,29 @@ class MainActivity : Activity() {
         callback.onReceiveValue(results)
     }
 
+    private fun handleBackNavigation() {
+        if (!::mainWeb.isInitialized) {
+            finish()
+            return
+        }
+
+        // If a WorkUp window is expanded, let its own browser history go back first.
+        val expandedBrowser = expandedWorkUpFrameId?.let { workUpViews[it] }
+        if (expandedBrowser != null && expandedBrowser.canGoBack()) {
+            expandedBrowser.goBack()
+            return
+        }
+
+        if (mainWeb.canGoBack()) {
+            mainWeb.goBack()
+        } else {
+            finish()
+        }
+    }
+
     @Deprecated("Deprecated in Android API 33")
     override fun onBackPressed() {
-        if (::mainWeb.isInitialized && mainWeb.canGoBack()) mainWeb.goBack()
-        else super.onBackPressed()
+        handleBackNavigation()
     }
 
     override fun onDestroy() {
