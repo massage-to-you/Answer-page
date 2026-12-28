@@ -485,11 +485,13 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun pageReady() {
             runOnUiThread {
+                // The website calls this only after the authenticated Home UI is ready.
+                // Do not additionally depend on WebView's onPageFinished callback:
+                // restored WebView sessions can deliver the bridge signal first (or
+                // without a fresh page-finished event), leaving the native loader above Home.
                 homeReadySignalReceived = true
-                if (pageLoaded && !lastMainUrl.contains("login.html", ignoreCase = true)) {
-                    installNativeWorkUpFrames()
-                    hideLoading()
-                }
+                installNativeWorkUpFrames()
+                hideLoading()
             }
         }
 
