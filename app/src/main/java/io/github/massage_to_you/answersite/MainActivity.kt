@@ -168,16 +168,19 @@ class MainActivity : Activity() {
                         }
                         saveState()
                         if (url.contains("login.html", ignoreCase = true)) {
-                            // Login has no authenticated Home-ready callback.
+                            // Login has no authenticated Home-ready callback, so the
+                            // login page itself is the finished destination.
                             hideNativeWorkUpFrames()
+                            hideLoading()
                         } else if (homeReadySignalReceived) {
-                            // Home setup completed before the document-finished callback.
+                            // The website has confirmed that its authenticated Home UI
+                            // and required data are ready. Only now dismiss the APK loader.
                             installNativeWorkUpFrames()
+                            hideLoading()
                         }
-                        // A finished trusted document is enough to dismiss the native
-                        // splash. Firebase and other website initialization may continue
-                        // inside the WebView and must never hold the Android loader open.
-                        hideLoading()
+                        // IMPORTANT: onPageFinished alone is NOT enough for Home.
+                        // Firebase/auth may still be preparing the page. Keep the native
+                        // loading panel visible until AnswerNativeBridge.pageReady().
                     }
                 }
 
@@ -613,8 +616,11 @@ class MainActivity : Activity() {
         // a stalled network request), stop showing an endless spinner and expose retry.
         mainWeb.postDelayed({
             if (!isFinishing && !isDestroyed && loadingPanel.visibility == View.VISIBLE) {
-                if (pageLoaded) hideLoading()
-                else showLoading("Page is taking too long to load. Check your connection and try again.", false)
+                if (pageLoaded && (lastMainUrl.contains("login.html", ignoreCase = true) || homeReadySignalReceived)) {
+                    hideLoading()
+                } else {
+                    showLoading("Home is still preparing. Check your connection and try again.", false)
+                }
             }
         }, 25000L)
     }
