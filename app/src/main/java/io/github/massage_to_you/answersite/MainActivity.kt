@@ -74,14 +74,11 @@ class MainActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        // Migrate the old incorrect Pages path saved by previous APK builds.
-        lastMainUrl = (prefs.getString(KEY_MAIN_URL, SITE_URL) ?: SITE_URL)
-            .replace("massage-to-you.github.io/Answer-site/", "massage-to-you.github.io/Answer-site-/")
-        if (!lastMainUrl.startsWith("https://massage-to-you.github.io/Answer-site-/")) {
-            lastMainUrl = SITE_URL
-        }
-        prefs.edit().putString(KEY_MAIN_URL, lastMainUrl).apply()
-        restoreScrollY = prefs.getInt(KEY_SCROLL_Y, 0)
+        // Always start from the real login entry point on a fresh app launch.
+        // Do not restore a stale intermediate/default URL from an older WebView session.
+        lastMainUrl = SITE_URL
+        prefs.edit().putString(KEY_MAIN_URL, SITE_URL).putInt(KEY_SCROLL_Y, 0).apply()
+        restoreScrollY = 0
 
         root = FrameLayout(this).apply { setBackgroundColor(BG) }
         mainWeb = WebView(this).apply {
