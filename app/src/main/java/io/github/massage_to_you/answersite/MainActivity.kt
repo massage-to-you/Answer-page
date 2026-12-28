@@ -491,6 +491,22 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun goBackFrame(id: String) {
+            runOnUiThread {
+                val browser = workUpViews[id] ?: return@runOnUiThread
+                if (browser.canGoBack()) {
+                    browser.goBack()
+                } else {
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "No previous page in this window",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun reloadFrame(id: String) {
             runOnUiThread {
                 val browser = workUpViews[id] ?: return@runOnUiThread
