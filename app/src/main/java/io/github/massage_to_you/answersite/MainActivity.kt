@@ -631,7 +631,7 @@ class MainActivity : Activity() {
     private fun handleFirebaseActionLink(incoming: Uri?): Boolean {
         if (incoming == null || incoming.scheme != "https" ||
             !incoming.host.equals("answer-site.firebaseapp.com", ignoreCase = true) ||
-            !incoming.path.orEmpty().startsWith("/__/auth/links")) return false
+            incoming.path != "/__/auth/links") return false
 
         var actionUri = incoming
         if (actionUri.getQueryParameter("mode").isNullOrBlank()) {
