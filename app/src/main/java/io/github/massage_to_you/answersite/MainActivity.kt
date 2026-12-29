@@ -80,10 +80,18 @@ class MainActivity : Activity() {
         prefs.edit().putString(KEY_MAIN_URL, SITE_URL).putInt(KEY_SCROLL_Y, 0).apply()
         restoreScrollY = 0
 
-        root = FrameLayout(this).apply { setBackgroundColor(BG) }
+        // Disable Android's edge glow/stretch at the window and root container too.
+        // WebView-level settings alone may leave the Activity decor/root able to stretch.
+        window.decorView.overScrollMode = View.OVER_SCROLL_NEVER
+        root = FrameLayout(this).apply {
+            setBackgroundColor(BG)
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isNestedScrollingEnabled = false
+        }
         mainWeb = WebView(this).apply {
             setBackgroundColor(BG)
             overScrollMode = View.OVER_SCROLL_NEVER
+            isNestedScrollingEnabled = false
             // Allow Android Autofill services (including Google Password Manager)
             // to recognize and fill the website's username/password fields.
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
