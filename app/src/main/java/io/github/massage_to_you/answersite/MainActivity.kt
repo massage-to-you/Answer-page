@@ -34,7 +34,7 @@ import android.widget.TextView
 /** Native Android shell for the existing Answer Site website. */
 class MainActivity : Activity() {
     companion object {
-        private const val SITE_URL = "https://massage-to-you.github.io/Answer-site-/login.html"
+        private const val SITE_URL = "https://massage-to-you.github.io/Answer-site-/index.html"
         private const val PREFS = "answer_site_native_state"
         private const val KEY_MAIN_URL = "main_url"
         private const val KEY_SCROLL_Y = "scroll_y"
@@ -652,7 +652,7 @@ class MainActivity : Activity() {
         val apiKey = actionUri.getQueryParameter("apiKey") ?: incoming.getQueryParameter("apiKey")
         if (mode !in setOf("verifyEmail", "resetPassword") || code.isNullOrBlank()) return false
 
-        val builder = Uri.parse(SITE_URL).buildUpon()
+        val builder = Uri.parse("https://massage-to-you.github.io/Answer-site-/login.html").buildUpon()
             .appendQueryParameter("firebaseMode", mode)
             .appendQueryParameter("oobCode", code)
         if (!apiKey.isNullOrBlank()) builder.appendQueryParameter("apiKey", apiKey)
