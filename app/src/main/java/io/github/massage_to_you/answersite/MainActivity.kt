@@ -213,7 +213,10 @@ class MainActivity : Activity() {
             }
         }
 
-        if (savedInstanceState != null) {
+        val openedFromFirebaseAction = handleFirebaseActionLink(intent?.data)
+        if (openedFromFirebaseAction) {
+            loadSite()
+        } else if (savedInstanceState != null) {
             val restored = mainWeb.restoreState(savedInstanceState)
             if (restored == null) loadSite()
         } else {
@@ -618,6 +621,52 @@ class MainActivity : Activity() {
         })
         loadingPanel.addView(content, FrameLayout.LayoutParams(-1, -1))
         root.addView(loadingPanel, FrameLayout.LayoutParams(-1, -1))
+    }
+
+
+    /**
+     * Accept only Firebase Authentication Hosting action links and forward their
+     * short-lived action data to the existing login UI. Never persist/log oobCode.
+     */
+    private fun handleFirebaseActionLink(incoming: Uri?): Boolean {
+        if (incoming == null || incoming.scheme != "https" ||
+            !incoming.host.equals("answer-site.firebaseapp.com", ignoreCase = true) ||
+            !incoming.path.orEmpty().startsWith("/__/auth/links")) return false
+
+        var actionUri = incoming
+        if (actionUri.getQueryParameter("mode").isNullOrBlank()) {
+            val nested = actionUri.getQueryParameter("link")
+                ?: actionUri.getQueryParameter("deep_link_id")
+            if (!nested.isNullOrBlank()) {
+                val parsed = Uri.parse(nested)
+                if (parsed.scheme == "https" &&
+                    (parsed.host.equals("answer-site.firebaseapp.com", true) ||
+                     parsed.host.equals("massage-to-you.github.io", true))) {
+                    actionUri = parsed
+                }
+            }
+        }
+
+        val mode = actionUri.getQueryParameter("mode") ?: incoming.getQueryParameter("mode")
+        val code = actionUri.getQueryParameter("oobCode") ?: incoming.getQueryParameter("oobCode")
+        val apiKey = actionUri.getQueryParameter("apiKey") ?: incoming.getQueryParameter("apiKey")
+        if (mode !in setOf("verifyEmail", "resetPassword") || code.isNullOrBlank()) return false
+
+        val builder = Uri.parse(SITE_URL).buildUpon()
+            .appendQueryParameter("firebaseMode", mode)
+            .appendQueryParameter("oobCode", code)
+        if (!apiKey.isNullOrBlank()) builder.appendQueryParameter("apiKey", apiKey)
+        lastMainUrl = builder.build().toString()
+        restoreScrollY = 0
+        return true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (handleFirebaseActionLink(intent.data)) {
+            if (::mainWeb.isInitialized) loadSite()
+        }
     }
 
     private fun loadSite() {
