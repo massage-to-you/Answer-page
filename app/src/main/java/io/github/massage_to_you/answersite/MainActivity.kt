@@ -77,7 +77,10 @@ class MainActivity : Activity() {
         // Always start from the real login entry point on a fresh app launch.
         // Do not restore a stale intermediate/default URL from an older WebView session.
         lastMainUrl = SITE_URL
-        prefs.edit().putString(KEY_MAIN_URL, SITE_URL).putInt(KEY_SCROLL_Y, 0).apply()
+        // Handle Firebase verification/reset links when Android launches the app
+        // from a fully closed state (onNewIntent covers an already-open app).
+        val openedFromEmailAction = handleFirebaseActionLink(intent?.data)
+        prefs.edit().putString(KEY_MAIN_URL, lastMainUrl).putInt(KEY_SCROLL_Y, 0).apply()
         restoreScrollY = 0
 
         // Disable Android's edge glow/stretch at the window and root container too.
