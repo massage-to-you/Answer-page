@@ -169,6 +169,7 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     if (isTrustedSite(url)) {
+                        applyNative3DTheme(view)
                         lastMainUrl = url
                         pageLoaded = true
                         if (restoreScrollY > 0) {
@@ -560,6 +561,123 @@ class MainActivity : Activity() {
                 mainWeb.postDelayed({ updateWorkUpFramePositions() }, 1000)
             }
         }
+    }
+
+    /**
+     * APK-only premium 3D surface treatment. The hosted website and its business
+     * logic remain untouched; this stylesheet is injected only into trusted pages
+     * displayed by the Android WebView.
+     */
+    private fun applyNative3DTheme(webView: WebView) {
+        val css = """
+            :root {
+              --native-3d-border: #294365;
+              --native-3d-edge-top: #6686ad;
+              --native-3d-edge-bottom: #101b2d;
+              --native-3d-surface: #0d1729;
+            }
+            /* Remove every existing shadow/glow in the APK's own site UI. */
+            html body header,
+            html body main [class*="card"],
+            html body main [class*="panel"],
+            html body main [class*="section"],
+            html body main [class*="box"],
+            html body main [class*="modal"],
+            html body main [class*="accordion"],
+            html body main [class*="item"],
+            html body .sidebar,
+            html body .app-fixed-footer,
+            html body .toast-msg,
+            html body .drawer-overlay,
+            html body main > section,
+            html body main > article {
+              box-shadow: none !important;
+            }
+            /* Raised, multi-tone borders create depth without drop shadows. */
+            html body header,
+            html body main [class*="card"],
+            html body main [class*="panel"],
+            html body main [class*="section"],
+            html body main [class*="box"],
+            html body main [class*="modal"],
+            html body main [class*="accordion"],
+            html body .sidebar,
+            html body .app-fixed-footer,
+            html body main > section,
+            html body main > article {
+              border-style: solid !important;
+              border-width: 2px !important;
+              border-color: var(--native-3d-border) !important;
+              border-top-color: var(--native-3d-edge-top) !important;
+              border-left-color: #405f88 !important;
+              border-right-color: #1b2d49 !important;
+              border-bottom-color: var(--native-3d-edge-bottom) !important;
+              border-radius: 15px !important;
+              background-clip: padding-box !important;
+            }
+            html body main [class*="card"],
+            html body main [class*="panel"],
+            html body main [class*="section"],
+            html body main [class*="box"],
+            html body main [class*="modal"],
+            html body main [class*="accordion"] {
+              background-color: var(--native-3d-surface);
+            }
+            html body button,
+            html body input:not([type="checkbox"]):not([type="radio"]),
+            html body select,
+            html body textarea,
+            html body .nav-item,
+            html body a[class*="btn"],
+            html body [role="button"] {
+              border-style: solid !important;
+              border-width: 2px !important;
+              border-top-color: #6686ad !important;
+              border-left-color: #405f88 !important;
+              border-right-color: #1b2d49 !important;
+              border-bottom-color: #101b2d !important;
+              border-radius: 12px !important;
+              box-shadow: none !important;
+            }
+            html body input,
+            html body select,
+            html body textarea {
+              background-color: #0b1425 !important;
+            }
+            html body button,
+            html body a[class*="btn"],
+            html body [role="button"] {
+              border-radius: 12px !important;
+            }
+            html body img,
+            html body video,
+            html body canvas,
+            html body iframe,
+            html body .success-pie,
+            html body .profile-stat-pie,
+            html body .result-success-pie,
+            html body .notif-badge {
+              box-shadow: none !important;
+            }
+            html body .drawer-overlay {
+              border: 0 !important;
+              border-radius: 0 !important;
+            }
+        """.trimIndent()
+        val js = """
+            (function() {
+              var id = 'answer-site-apk-native-3d-theme';
+              var css = ${org.json.JSONObject.quote(css)};
+              var style = document.getElementById(id);
+              if (!style) {
+                style = document.createElement('style');
+                style.id = id;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              style.textContent = css;
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
     }
 
     private fun createLoadingPanel() {
