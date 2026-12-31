@@ -169,7 +169,7 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     if (isTrustedSite(url)) {
-                        applyNative3DTheme(view)
+                        // Keep the original flat UI; do not inject the APK-only 3D border theme.
                         lastMainUrl = url
                         pageLoaded = true
                         if (restoreScrollY > 0) {
