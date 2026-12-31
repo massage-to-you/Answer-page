@@ -55,9 +55,10 @@ class MainActivity : Activity() {
     private var homeReadySignalReceived = false
     private var nativeMenuOpen = false
     private val workUpViews = mutableMapOf<String, WebView>()
+    private val workUpContainers = mutableMapOf<String, FrameLayout>()
     private val workUpOverlays = mutableMapOf<String, FrameLayout>()
     private val workUpGlowAnimators = mutableMapOf<String, ValueAnimator>()
-    private data class WorkUpFrameGeometry(val documentX: Float, val documentY: Float, val viewportY: Float, val width: Float, val height: Float, val visible: Boolean)
+    private data class WorkUpFrameGeometry(val documentX: Float, val documentY: Float, val viewportY: Float, val headerBottom: Float, val width: Float, val height: Float, val visible: Boolean)
     private val workUpFrameGeometry = mutableMapOf<String, WorkUpFrameGeometry>()
     private val workUpFrames = mapOf("ui-win1-frame" to "workup_account_1", "ui-win2-frame" to "workup_account_2")
     private var uploadFileCallback: ValueCallback<Array<Uri>>? = null
@@ -288,9 +289,16 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            val lp = FrameLayout.LayoutParams(1, 1)
+            val container = FrameLayout(this).apply {
+                clipChildren = true
+                clipToPadding = true
+                setBackgroundColor(Color.TRANSPARENT)
+                visibility = View.INVISIBLE
+            }
             browser.visibility = View.INVISIBLE
-            root.addView(browser, lp)
+            container.addView(browser, FrameLayout.LayoutParams(1, 1))
+            root.addView(container, FrameLayout.LayoutParams(1, 1))
+            workUpContainers[frameId] = container
             workUpViews[frameId] = browser
             createNativeWorkUpOverlay(frameId)
             browser.loadUrl("https://workupjob.com/")
@@ -311,6 +319,8 @@ class MainActivity : Activity() {
                       const frame = document.getElementById(id);
                       if (!frame || !window.AnswerNativeBridge) return;
                       const rect = frame.getBoundingClientRect();
+                      const appHeader = document.querySelector('body > header') || document.querySelector('header');
+                      const headerBottom = appHeader ? Math.max(0, appHeader.getBoundingClientRect().bottom) : 0;
                       const card = frame.closest('.window-card') || frame.parentElement;
                       const cardStyle = card ? getComputedStyle(card) : null;
                       const visible = (!cardStyle || cardStyle.display !== 'none') &&
@@ -324,7 +334,7 @@ class MainActivity : Activity() {
                       // Store document coordinates; Android applies the current native scroll offset.
                       window.AnswerNativeBridge.setFrameRect(
                         id, rect.left + window.scrollX, rect.top + window.scrollY,
-                        rect.top, rect.width, rect.height, visible
+                        rect.top, headerBottom, rect.width, rect.height, visible
                       );
                     });
                   }
@@ -365,6 +375,7 @@ class MainActivity : Activity() {
         val density = resources.displayMetrics.density
         workUpFrameGeometry.forEach { (id, geometry) ->
             val browser = workUpViews[id] ?: return@forEach
+            val container = workUpContainers[id] ?: return@forEach
             if (expandedWorkUpFrameId != null && id != expandedWorkUpFrameId) {
                 browser.visibility = View.INVISIBLE
                 return@forEach
@@ -377,8 +388,6 @@ class MainActivity : Activity() {
             val params = browser.layoutParams as? FrameLayout.LayoutParams
                 ?: FrameLayout.LayoutParams(1, 1)
             params.width = (geometry.width * density).toInt().coerceAtLeast(1)
-            // Keep the native WorkUp WebView exactly aligned with its measured iframe
-            // rectangle. The native overlay supplies the single visible quad border.
             params.height = (geometry.height * density).toInt().coerceAtLeast(1)
             params.leftMargin = mainWeb.left + (geometry.documentX * density).toInt() - mainWeb.scrollX
             // Expanded native browser uses the iframe viewport position directly.
@@ -388,12 +397,29 @@ class MainActivity : Activity() {
             } else {
                 mainWeb.top + (geometry.documentY * density).toInt() - mainWeb.scrollY
             }
-            browser.layoutParams = params
+            val headerBottomPx = mainWeb.top + (geometry.headerBottom * density).toInt()
+            val clipTopPx = (headerBottomPx - params.topMargin).coerceIn(0, params.height)
+            if (clipTopPx >= params.height) {
+                browser.visibility = View.INVISIBLE
+                container.visibility = View.INVISIBLE
+                workUpOverlays[id]?.visibility = View.GONE
+                return@forEach
+            }
+            val visibleHeight = (params.height - clipTopPx).coerceAtLeast(1)
+            container.layoutParams = FrameLayout.LayoutParams(params.width, visibleHeight).apply {
+                leftMargin = params.leftMargin
+                topMargin = params.topMargin + clipTopPx
+            }
+            browser.layoutParams = FrameLayout.LayoutParams(params.width, params.height).apply {
+                leftMargin = 0
+                topMargin = -clipTopPx
+            }
+            container.visibility = View.VISIBLE
             browser.visibility = View.VISIBLE
             workUpOverlays[id]?.let { overlay ->
-                val overlayParams = FrameLayout.LayoutParams(params.width, params.height).apply {
+                val overlayParams = FrameLayout.LayoutParams(params.width, visibleHeight).apply {
                     leftMargin = params.leftMargin
-                    topMargin = params.topMargin
+                    topMargin = params.topMargin + clipTopPx
                 }
                 overlay.layoutParams = overlayParams
                 val isExpanded = expandedWorkUpFrameId == id
@@ -478,10 +504,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun setFrameRect(id: String, documentX: Float, documentY: Float, viewportY: Float, width: Float, height: Float, visible: Boolean) {
+        fun setFrameRect(id: String, documentX: Float, documentY: Float, viewportY: Float, headerBottom: Float, width: Float, height: Float, visible: Boolean) {
             runOnUiThread {
                 if (!workUpViews.containsKey(id)) return@runOnUiThread
-                workUpFrameGeometry[id] = WorkUpFrameGeometry(documentX, documentY, viewportY, width, height, visible)
+                workUpFrameGeometry[id] = WorkUpFrameGeometry(documentX, documentY, viewportY, headerBottom, width, height, visible)
                 updateWorkUpFramePositions()
             }
         }
