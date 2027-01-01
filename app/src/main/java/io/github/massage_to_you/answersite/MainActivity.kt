@@ -127,11 +127,11 @@ class MainActivity : Activity() {
                 ): Boolean {
                     uploadFileCallback?.onReceiveValue(null)
                     uploadFileCallback = filePathCallback
+                    // Use Android's system photo picker/document picker restricted to images.
+                    // This grants access only to user-selected photos; broad storage permission is unnecessary.
                     val chooserIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = fileChooserParams?.acceptTypes
-                            ?.firstOrNull { it.isNotBlank() && it != "*/*" }
-                            ?: "image/*"
+                        type = "image/*"
                         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
                     }
                     return try {
@@ -269,18 +269,11 @@ class MainActivity : Activity() {
                 ): Boolean {
                     uploadFileCallback?.onReceiveValue(null)
                     uploadFileCallback = filePathCallback
-                    val acceptTypes = fileChooserParams?.acceptTypes
-                        ?.filter { it.isNotBlank() && it != "*/*" }
-                        .orEmpty()
-                    val mimeType = when {
-                        acceptTypes.isEmpty() -> "*/*"
-                        acceptTypes.size == 1 -> acceptTypes.first()
-                        else -> "*/*"
-                    }
+                    // WorkUp uploads are also restricted to photos only.
+                    // Android grants temporary access to the selected image URI.
                     val chooserIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = mimeType
-                        if (acceptTypes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes.toTypedArray())
+                        type = "image/*"
                         putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
                     }
                     return try {
