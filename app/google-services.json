@@ -1,0 +1,5 @@
+{
+  "project_info":{"project_number":"334871277449","project_id":"answer-site","storage_bucket":"answer-site.firebasestorage.app"},
+  "client":[{"client_info":{"mobilesdk_app_id":"1:334871277449:android:8026a8997de6aa253cbb58","android_client_info":{"package_name":"io.github.massage_to_you.answersite"}},"oauth_client":[{"client_id":"334871277449-luepohs4abvadvbejr90mq2fefcfrm2c.apps.googleusercontent.com","client_type":3}],"api_key":[{"current_key":"AIzaSyAWhHN4HYoeu7qgD_11bwGJpg8Dh2UPQdw"}],"services":{"appinvite_service":{"other_platform_oauth_client":[{"client_id":"334871277449-luepohs4abvadvbejr90mq2fefcfrm2c.apps.googleusercontent.com","client_type":3}]}}}],
+  "configuration_version":"1"
+}
