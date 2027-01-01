@@ -74,7 +74,7 @@ class MainActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             window.decorView.systemUiVisibility = 0 // Keep light icons on the dark Answer Site bars.
         }
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         // Always start from the real login entry point on a fresh app launch.
