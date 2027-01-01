@@ -82,7 +82,7 @@ class MainActivity : Activity() {
         lastMainUrl = SITE_URL
         // Handle Firebase verification/reset links when Android launches the app
         // from a fully closed state (onNewIntent covers an already-open app).
-        pendingNotificationNavigation = intent?.getBooleanExtra("open_notifications", false) == true
+        pendingNotificationNavigation = isNotificationLaunchIntent(intent)
         val openedFromEmailAction = handleFirebaseActionLink(intent?.data)
         prefs.edit().putString(KEY_MAIN_URL, lastMainUrl).putInt(KEY_SCROLL_Y, 0).apply()
         restoreScrollY = 0
@@ -824,13 +824,23 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra("open_notifications", false)) {
+        if (isNotificationLaunchIntent(intent)) {
             pendingNotificationNavigation = true
             if (::mainWeb.isInitialized && homeReadySignalReceived) openNotificationHistory()
         }
         if (handleFirebaseActionLink(intent.data)) {
             if (::mainWeb.isInitialized) loadSite()
         }
+    }
+
+    private fun isNotificationLaunchIntent(intent: Intent?): Boolean {
+        if (intent == null) return false
+        return intent.getBooleanExtra("open_notifications", false) ||
+            intent.getStringExtra("open_notifications") == "true" ||
+            intent.hasExtra("notificationId") ||
+            intent.hasExtra("notification_id") ||
+            intent.hasExtra("gcm.n.title") ||
+            intent.hasExtra("google.message_id")
     }
 
     private fun openNotificationHistory() {
