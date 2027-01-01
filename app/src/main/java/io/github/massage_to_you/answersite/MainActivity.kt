@@ -210,6 +210,8 @@ class MainActivity : Activity() {
         mainWeb.setOnScrollChangeListener { _, _, _, _, _ -> updateWorkUpFramePositions() }
         createLoadingPanel()
         setContentView(root)
+        // Register the Android notification channel before requesting runtime permission.
+        createNotificationChannel()
         requestNotificationPermissionIfNeeded()
         refreshPushToken()
 
@@ -845,6 +847,21 @@ class MainActivity : Activity() {
         }
         pendingNotificationNavigation = false
         mainWeb.evaluateJavascript("(function(){var b=document.getElementById('nav-notifications');if(typeof handleMenuNav==='function'&&b){handleMenuNav('notifications',b);}else{location.hash='view-notifications';}})();", null)
+    }
+
+    private fun createNotificationChannel() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                "answer_site_notifications",
+                "Answer Site notifications",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Notifications from Answer Site"
+                enableVibration(true)
+            }
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
