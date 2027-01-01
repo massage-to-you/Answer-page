@@ -30,6 +30,7 @@ import androidx.webkit.WebViewFeature
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import com.google.firebase.messaging.FirebaseMessaging
 
 /** Native Android shell for the existing Answer Site website. */
 class MainActivity : Activity() {
@@ -52,6 +53,7 @@ class MainActivity : Activity() {
     private var lastMainUrl = SITE_URL
     private var restoreScrollY = 0
     private var pageLoaded = false
+    private var pendingNotificationNavigation = false
     private var homeReadySignalReceived = false
     private var nativeMenuOpen = false
     private val workUpViews = mutableMapOf<String, WebView>()
@@ -80,6 +82,7 @@ class MainActivity : Activity() {
         lastMainUrl = SITE_URL
         // Handle Firebase verification/reset links when Android launches the app
         // from a fully closed state (onNewIntent covers an already-open app).
+        pendingNotificationNavigation = intent?.getBooleanExtra("open_notifications", false) == true
         val openedFromEmailAction = handleFirebaseActionLink(intent?.data)
         prefs.edit().putString(KEY_MAIN_URL, lastMainUrl).putInt(KEY_SCROLL_Y, 0).apply()
         restoreScrollY = 0
@@ -207,6 +210,8 @@ class MainActivity : Activity() {
         mainWeb.setOnScrollChangeListener { _, _, _, _, _ -> updateWorkUpFramePositions() }
         createLoadingPanel()
         setContentView(root)
+        requestNotificationPermissionIfNeeded()
+        refreshPushToken()
 
         // Android 13+ uses the OnBackInvoked dispatcher for gesture/navigation back.
         // Register explicitly so the WebView history handler also works on target SDK 35.
@@ -546,7 +551,14 @@ class MainActivity : Activity() {
                 homeReadySignalReceived = true
                 installNativeWorkUpFrames()
                 hideLoading()
+                if (pendingNotificationNavigation) openNotificationHistory()
             }
+        }
+
+        @JavascriptInterface
+        fun getPushToken(): String {
+            return getSharedPreferences("answer_site_push", MODE_PRIVATE)
+                .getString("fcm_token", "") ?: ""
         }
 
         @JavascriptInterface
@@ -817,8 +829,36 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra("open_notifications", false)) {
+            pendingNotificationNavigation = true
+            if (::mainWeb.isInitialized && homeReadySignalReceived) openNotificationHistory()
+        }
         if (handleFirebaseActionLink(intent.data)) {
             if (::mainWeb.isInitialized) loadSite()
+        }
+    }
+
+    private fun openNotificationHistory() {
+        if (!::mainWeb.isInitialized || !homeReadySignalReceived) {
+            pendingNotificationNavigation = true
+            return
+        }
+        pendingNotificationNavigation = false
+        mainWeb.evaluateJavascript("(function(){var b=document.getElementById('nav-notifications');if(typeof handleMenuNav==='function'&&b){handleMenuNav('notifications',b);}else{location.hash='view-notifications';}})();", null)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
+        }
+    }
+
+    private fun refreshPushToken() {
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                val token = task.result ?: return@addOnCompleteListener
+                getSharedPreferences("answer_site_push", MODE_PRIVATE).edit().putString("fcm_token", token).apply()
+            }
         }
     }
 
